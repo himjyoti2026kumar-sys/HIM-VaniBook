@@ -2,12 +2,36 @@ package com.himproduction.vanibook
 
 import android.content.Context
 
-enum class ReadingMode(val shortLabel: String, val displayName: String) {
-    AUTO("Auto", "Auto Hindi + English (Smart Switch)"),
-    HINDI_ONLY("Hindi", "Hindi Only (hi-IN)"),
-    ENGLISH_ONLY("English", "English Only (en-IN / en-US)"),
-    TRANSLATE_TO_EN("HI→EN", "Translate Hindi → English & Read (Offline)"),
-    TRANSLATE_TO_HI("EN→HI", "Translate English → Hindi & Read (Offline)")
+enum class ReadingMode(
+    val shortLabel: String,
+    val title: String,
+    val subtitle: String
+) {
+    AUTO(
+        "Auto",
+        "Auto Hindi + English",
+        "Smart switch between Hindi & English voices per sentence"
+    ),
+    HINDI_ONLY(
+        "Hindi",
+        "Hindi Only (hi-IN)",
+        "Always narrate with your chosen Hindi voice"
+    ),
+    ENGLISH_ONLY(
+        "English",
+        "English Only",
+        "Always narrate with your chosen English voice"
+    ),
+    TRANSLATE_TO_EN(
+        "HI→EN",
+        "Translate Hindi → English & Read",
+        "Free unlimited offline translation (one-time ~30 MB pack)"
+    ),
+    TRANSLATE_TO_HI(
+        "EN→HI",
+        "Translate English → Hindi & Read",
+        "Free unlimited offline translation (one-time ~30 MB pack)"
+    )
 }
 
 enum class ReaderTheme {
@@ -68,5 +92,10 @@ object PrefsStore {
     fun getEnglishVoice(ctx: Context): String? = sp(ctx).getString("english_voice", null)
     fun setEnglishVoice(ctx: Context, voiceName: String?) {
         sp(ctx).edit().putString("english_voice", voiceName).apply()
+    }
+
+    fun getTtsEngine(ctx: Context): String? = sp(ctx).getString("tts_engine", null)
+    fun setTtsEngine(ctx: Context, packageName: String?) {
+        sp(ctx).edit().putString("tts_engine", packageName).apply()
     }
 }

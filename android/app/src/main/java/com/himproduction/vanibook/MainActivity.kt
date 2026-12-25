@@ -9,7 +9,6 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
@@ -26,6 +25,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -51,6 +52,7 @@ class MainActivity : AppCompatActivity() {
 
     private val adapter = BookListAdapter(
         onOpen = { book -> openReader(book.id) },
+        onRename = { book -> showRenameDialog(book) },
         onDelete = { book -> confirmDeleteBook(book) }
     )
 
@@ -69,6 +71,15 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        val mainRoot = findViewById<LinearLayout>(R.id.mainContentRoot)
+        val basePadH = (16 * resources.displayMetrics.density).toInt()
+        val basePadV = (14 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(basePadH, basePadV + bars.top, basePadH, basePadV + bars.bottom)
+            insets
+        }
 
         rvBooks = findViewById(R.id.rvBooks)
         emptyLibraryView = findViewById(R.id.emptyLibraryView)
@@ -95,7 +106,9 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnPasteText).setOnClickListener { showPasteTextDialog() }
         findViewById<View>(R.id.btnImportDoc).setOnClickListener { launchDocPicker() }
-        findViewById<View>(R.id.tvVoiceSettingsBtn).setOnClickListener { openSystemTtsVoices() }
+        findViewById<View>(R.id.btnTopVoices).setOnClickListener {
+            VoiceManagerSheet.show(this, initialHindi = true)
+        }
 
         miniPlayerBar.setOnClickListener {
             val activeId = PlaybackController.state.value.bookId
@@ -284,12 +297,44 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showRenameDialog(book: BookRecord) {
+        val pad = (18 * resources.displayMetrics.density).toInt()
+        val input = EditText(this).apply {
+            setText(book.title)
+            setSelection(book.title.length)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vb_text))
+            setBackgroundResource(R.drawable.bg_input)
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        val box = LinearLayout(this).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Rename Book")
+            .setView(box)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val newName = input.text?.toString()?.trim().orEmpty()
+                if (newName.isNotEmpty()) {
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) {
+                            BookDatabase.get(applicationContext).renameBook(book.id, newName)
+                        }
+                        loadLibrary(etSearchBooks.text?.toString().orEmpty())
+                    }
+                }
+            }
+            .show()
+    }
+
     private fun confirmDeleteBook(book: BookRecord) {
         AlertDialog.Builder(this)
             .setTitle("Delete Book?")
             .setMessage("Remove \"${book.title}\" from your library?")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
+                AudiobookService.stopIfPlayingBook(this, book.id)
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
                         BookDatabase.get(applicationContext).deleteBook(book.id)
@@ -306,19 +351,6 @@ class MainActivity : AppCompatActivity() {
                 putExtra(ReaderActivity.EXTRA_BOOK_ID, bookId)
             }
         )
-    }
-
-    private fun openSystemTtsVoices() {
-        try {
-            val installIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
-            startActivity(installIntent)
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent("com.android.settings.TTS_SETTINGS"))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Open Android Settings → Text-to-Speech to download Hindi/English voices", Toast.LENGTH_LONG).show()
-            }
-        }
     }
 
     private fun observePlaybackMiniBar() {
@@ -340,6 +372,7 @@ class MainActivity : AppCompatActivity() {
 
     private class BookListAdapter(
         private val onOpen: (BookRecord) -> Unit,
+        private val onRename: (BookRecord) -> Unit,
         private val onDelete: (BookRecord) -> Unit
     ) : RecyclerView.Adapter<BookListAdapter.Holder>() {
 
@@ -368,6 +401,7 @@ class MainActivity : AppCompatActivity() {
             holder.pbProgress.progress = pct
             holder.tvPct.text = "$pct%"
             holder.itemView.setOnClickListener { onOpen(book) }
+            holder.btnRename.setOnClickListener { onRename(book) }
             holder.btnDelete.setOnClickListener { onDelete(book) }
         }
 
@@ -377,6 +411,7 @@ class MainActivity : AppCompatActivity() {
             val tvTitle: TextView = v.findViewById(R.id.tvBookTitle)
             val pbProgress: ProgressBar = v.findViewById(R.id.pbBookProgress)
             val tvPct: TextView = v.findViewById(R.id.tvBookProgressPct)
+            val btnRename: ImageButton = v.findViewById(R.id.btnRenameBook)
             val btnDelete: ImageButton = v.findViewById(R.id.btnDeleteBook)
         }
     }

@@ -8,4 +8,10 @@
         <item name="android:statusBarColor">@color/vb_bg</item>
         <item name="android:navigationBarColor">@color/vb_bg</item>
     </style>
+
+    <style name="Theme.VaniBook.BottomSheet" parent="Theme.Material3.Dark.BottomSheetDialog">
+        <item name="colorPrimary">@color/vb_accent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:navigationBarColor">@color/vb_card</item>
+    </style>
 </resources>

@@ -5,8 +5,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 data class VoiceOption(
     val name: String,
-    val label: String,
-    val isOffline: Boolean
+    val title: String,
+    val subtitle: String,
+    val isOffline: Boolean,
+    val quality: Int
 )
 
 data class PlaybackState(
@@ -23,6 +25,9 @@ data class PlaybackState(
 )
 
 object PlaybackController {
+    @Volatile
+    var isServiceAlive: Boolean = false
+
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state
 

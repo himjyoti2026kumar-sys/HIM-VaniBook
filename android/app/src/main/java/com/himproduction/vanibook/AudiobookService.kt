@@ -18,7 +18,6 @@ import android.os.Bundle
 import android.os.IBinder
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.speech.tts.Voice
 import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat as MediaNotificationCompat
 import kotlinx.coroutines.CoroutineScope
@@ -78,10 +77,25 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
 
     override fun onCreate() {
         super.onCreate()
+        PlaybackController.isServiceAlive = true
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         ensureNotificationChannel()
-        tts = TextToSpeech(applicationContext, this)
+        initTtsEngine()
         registerNoisyReceiver()
+    }
+
+    private fun initTtsEngine() {
+        ttsReady = false
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Exception) {}
+        val enginePkg = PrefsStore.getTtsEngine(applicationContext)
+        tts = if (enginePkg.isNullOrBlank()) {
+            TextToSpeech(applicationContext, this)
+        } else {
+            TextToSpeech(applicationContext, this, enginePkg)
+        }
     }
 
     override fun onInit(status: Int) {
@@ -120,7 +134,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         } else {
             ttsReady = false
             PlaybackController.update {
-                it.copy(isPlaying = false, statusText = "Android TTS engine unavailable on device")
+                it.copy(isPlaying = false, statusText = "Android TTS engine unavailable")
             }
         }
     }
@@ -146,9 +160,14 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
                 val mode = PrefsStore.getReadingMode(this)
                 PlaybackController.update { it.copy(speechRate = rate, readingMode = mode) }
                 if (isPlaying) {
-                    // Restart active chunk immediately at the new speed/voice/mode
                     restartActiveParagraphOrChunk(intent.getBooleanExtra(EXTRA_RETRANSLATE, false))
                 }
+            }
+            ACTION_RELOAD_ENGINE -> {
+                val wasPlaying = isPlaying
+                sessionCounter.incrementAndGet()
+                pendingStartAfterInit = wasPlaying
+                initTtsEngine()
             }
             ACTION_SET_SLEEP -> {
                 val minutes = intent.getIntExtra(EXTRA_SLEEP_MINUTES, 0)
@@ -233,8 +252,14 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         sleepJob?.cancel()
         try { tts?.stop() } catch (_: Exception) {}
         abandonFocus()
+        bookId = -1L
+        totalParagraphs = 0
         PlaybackController.update {
-            it.copy(isPlaying = false, sleepRemainingSec = 0, statusText = "Stopped")
+            PlaybackState(
+                speechRate = PrefsStore.getSpeechRate(applicationContext),
+                readingMode = PrefsStore.getReadingMode(applicationContext),
+                statusText = "Stopped"
+            )
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -289,7 +314,6 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
             if (!isPlaying || sessionCounter.get() != mySession) return@launch
 
             if (para == null) {
-                // Reached end of book
                 isPlaying = false
                 abandonFocus()
                 PlaybackController.update {
@@ -319,7 +343,6 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
             currentChunks = TextChunker.splitIntoSpeechChunks(textToSpeak)
             currentChunkIdx = 0
             if (currentChunks.isEmpty()) {
-                // Skip empty paragraph cleanly
                 if (paraIdx + 1 < totalParagraphs) {
                     startSpeakingParagraph(paraIdx + 1)
                 } else {
@@ -357,7 +380,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
                         PlaybackController.update {
                             it.copy(
                                 translationRevision = it.translationRevision + 1L,
-                                statusText = "Reading Hindi → English · ${PrefsStore.getSpeechRate(applicationContext)}x"
+                                statusText = "Hindi → English · ${formatRate(PrefsStore.getSpeechRate(applicationContext))}"
                             )
                         }
                     }
@@ -388,7 +411,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
                         PlaybackController.update {
                             it.copy(
                                 translationRevision = it.translationRevision + 1L,
-                                statusText = "Reading English → Hindi · ${PrefsStore.getSpeechRate(applicationContext)}x"
+                                statusText = "English → Hindi · ${formatRate(PrefsStore.getSpeechRate(applicationContext))}"
                             )
                         }
                     }
@@ -430,9 +453,10 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
             it.copy(
                 isPlaying = true,
                 speechRate = rate,
-                statusText = "Reading ($langTag · ${formatRate(rate)}) · Para ${currentParagraphIdx + 1}/$totalParagraphs"
+                statusText = "$langTag · ${formatRate(rate)} · Para ${currentParagraphIdx + 1}/$totalParagraphs"
             )
         }
+        updateNotification()
         engine.speak(chunk, TextToSpeech.QUEUE_FLUSH, params, uttId)
     }
 
@@ -503,27 +527,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
 
     private fun refreshAvailableVoices() {
         val engine = tts ?: return
-        val allVoices: Set<Voice> = try { engine.voices ?: emptySet() } catch (_: Exception) { emptySet() }
-        val hiList = allVoices
-            .filter { it.locale.language.equals("hi", ignoreCase = true) }
-            .sortedBy { it.isNetworkConnectionRequired }
-            .mapIndexed { idx, v ->
-                val tag = if (v.isNetworkConnectionRequired) "Online" else "Offline"
-                VoiceOption(v.name, "Hindi Voice ${idx + 1} (${v.locale.country.ifBlank { "IN" }} · $tag)", !v.isNetworkConnectionRequired)
-            }
-
-        val enList = allVoices
-            .filter { it.locale.language.equals("en", ignoreCase = true) }
-            .sortedWith(
-                compareBy<Voice> { it.isNetworkConnectionRequired }
-                    .thenBy { if (it.locale.country.equals("IN", ignoreCase = true)) 0 else 1 }
-            )
-            .take(25)
-            .mapIndexed { idx, v ->
-                val tag = if (v.isNetworkConnectionRequired) "Online" else "Offline"
-                VoiceOption(v.name, "English ${v.locale.country.ifBlank { "US" }} #${idx + 1} ($tag)", !v.isNetworkConnectionRequired)
-            }
-
+        val (hiList, enList) = VoiceCatalog.extractVoices(engine)
         PlaybackController.setVoices(hiList, enList)
     }
 
@@ -679,6 +683,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        PlaybackController.isServiceAlive = false
         if (noisyReceiverRegistered) {
             try { unregisterReceiver(becomingNoisyReceiver) } catch (_: Exception) {}
         }
@@ -705,6 +710,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         const val ACTION_NEXT_PARA = "com.himproduction.vanibook.NEXT_PARA"
         const val ACTION_PREV_PARA = "com.himproduction.vanibook.PREV_PARA"
         const val ACTION_REFRESH_SETTINGS = "com.himproduction.vanibook.REFRESH_SETTINGS"
+        const val ACTION_RELOAD_ENGINE = "com.himproduction.vanibook.RELOAD_ENGINE"
         const val ACTION_SET_SLEEP = "com.himproduction.vanibook.SET_SLEEP"
         const val ACTION_STOP = "com.himproduction.vanibook.STOP"
 
@@ -714,11 +720,13 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         const val EXTRA_SLEEP_MINUTES = "extra_sleep_minutes"
 
         private fun dispatch(context: Context, intent: Intent, foreground: Boolean) {
-            if (foreground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            try {
+                if (foreground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (_: Exception) {}
         }
 
         fun playBook(context: Context, bookId: Long, paragraphIdx: Int = -1) {
@@ -731,6 +739,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         }
 
         fun togglePlay(context: Context) {
+            if (!PlaybackController.isServiceAlive) return
             dispatch(
                 context,
                 Intent(context, AudiobookService::class.java).apply { action = ACTION_TOGGLE_PLAY },
@@ -739,6 +748,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         }
 
         fun nextParagraph(context: Context) {
+            if (!PlaybackController.isServiceAlive) return
             dispatch(
                 context,
                 Intent(context, AudiobookService::class.java).apply { action = ACTION_NEXT_PARA },
@@ -747,6 +757,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         }
 
         fun prevParagraph(context: Context) {
+            if (!PlaybackController.isServiceAlive) return
             dispatch(
                 context,
                 Intent(context, AudiobookService::class.java).apply { action = ACTION_PREV_PARA },
@@ -755,6 +766,7 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
         }
 
         fun refreshSettings(context: Context, retranslate: Boolean = false) {
+            if (!PlaybackController.isServiceAlive) return
             val intent = Intent(context, AudiobookService::class.java).apply {
                 action = ACTION_REFRESH_SETTINGS
                 putExtra(EXTRA_RETRANSLATE, retranslate)
@@ -762,12 +774,35 @@ class AudiobookService : Service(), TextToSpeech.OnInitListener {
             dispatch(context, intent, foreground = false)
         }
 
+        fun reloadEngine(context: Context) {
+            if (!PlaybackController.isServiceAlive) return
+            dispatch(
+                context,
+                Intent(context, AudiobookService::class.java).apply { action = ACTION_RELOAD_ENGINE },
+                foreground = false
+            )
+        }
+
         fun setSleepTimer(context: Context, minutes: Int) {
+            if (!PlaybackController.isServiceAlive) {
+                PlaybackController.update { it.copy(sleepRemainingSec = if (minutes > 0) minutes * 60 else 0) }
+                return
+            }
             val intent = Intent(context, AudiobookService::class.java).apply {
                 action = ACTION_SET_SLEEP
                 putExtra(EXTRA_SLEEP_MINUTES, minutes)
             }
             dispatch(context, intent, foreground = false)
+        }
+
+        fun stopIfPlayingBook(context: Context, deletedBookId: Long) {
+            if (PlaybackController.isServiceAlive && PlaybackController.state.value.bookId == deletedBookId) {
+                dispatch(
+                    context,
+                    Intent(context, AudiobookService::class.java).apply { action = ACTION_STOP },
+                    foreground = false
+                )
+            }
         }
     }
 }

@@ -5,39 +5,42 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.util.LruCache
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.abs
 
 class ReaderActivity : AppCompatActivity() {
 
     private lateinit var readerRoot: LinearLayout
     private lateinit var readerTopBar: LinearLayout
+    private lateinit var readerTopDivider: View
+    private lateinit var readerDockDivider: View
     private lateinit var readerBottomDock: LinearLayout
     private lateinit var btnReaderBack: ImageButton
+    private lateinit var btnReaderVoices: ImageButton
     private lateinit var btnReaderSettings: ImageButton
     private lateinit var tvReaderTitle: TextView
     private lateinit var tvReaderStatus: TextView
@@ -46,7 +49,9 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var tvSleepBadge: TextView
     private lateinit var seekBookPosition: SeekBar
     private lateinit var btnQuickSpeed: TextView
+    private lateinit var btnQuickVoices: TextView
     private lateinit var btnQuickMode: TextView
+    private lateinit var btnQuickDisplay: TextView
     private lateinit var btnPrevPara: ImageButton
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnNextPara: ImageButton
@@ -72,8 +77,11 @@ class ReaderActivity : AppCompatActivity() {
 
         readerRoot = findViewById(R.id.readerRoot)
         readerTopBar = findViewById(R.id.readerTopBar)
+        readerTopDivider = findViewById(R.id.readerTopDivider)
+        readerDockDivider = findViewById(R.id.readerDockDivider)
         readerBottomDock = findViewById(R.id.readerBottomDock)
         btnReaderBack = findViewById(R.id.btnReaderBack)
+        btnReaderVoices = findViewById(R.id.btnReaderVoices)
         btnReaderSettings = findViewById(R.id.btnReaderSettings)
         tvReaderTitle = findViewById(R.id.tvReaderTitle)
         tvReaderStatus = findViewById(R.id.tvReaderStatus)
@@ -82,22 +90,41 @@ class ReaderActivity : AppCompatActivity() {
         tvSleepBadge = findViewById(R.id.tvSleepBadge)
         seekBookPosition = findViewById(R.id.seekBookPosition)
         btnQuickSpeed = findViewById(R.id.btnQuickSpeed)
+        btnQuickVoices = findViewById(R.id.btnQuickVoices)
         btnQuickMode = findViewById(R.id.btnQuickMode)
+        btnQuickDisplay = findViewById(R.id.btnQuickDisplay)
         btnPrevPara = findViewById(R.id.btnPrevPara)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnNextPara = findViewById(R.id.btnNextPara)
+
+        // Apply Android 14/15/16 status bar & gesture nav bar safe insets
+        val topPadH = dp(8)
+        val topPadV = dp(6)
+        val dockPadH = dp(14)
+        val dockPadTop = dp(10)
+        val dockPadBot = dp(12)
+        ViewCompat.setOnApplyWindowInsetsListener(readerRoot) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            readerTopBar.setPadding(topPadH, topPadV + bars.top, topPadH, topPadV)
+            readerBottomDock.setPadding(dockPadH, dockPadTop, dockPadH, dockPadBot + bars.bottom)
+            insets
+        }
 
         layoutManager = LinearLayoutManager(this)
         rvParagraphs.layoutManager = layoutManager
 
         btnReaderBack.setOnClickListener { finish() }
+        btnReaderVoices.setOnClickListener { VoiceManagerSheet.show(this, initialHindi = true) }
         btnReaderSettings.setOnClickListener { showControlsSheet() }
+
         btnQuickSpeed.setOnClickListener { showControlsSheet() }
+        btnQuickVoices.setOnClickListener { VoiceManagerSheet.show(this, initialHindi = true) }
         btnQuickMode.setOnClickListener { cycleReadingMode() }
+        btnQuickDisplay.setOnClickListener { showControlsSheet() }
 
         btnPlayPause.setOnClickListener {
             val st = PlaybackController.state.value
-            if (st.bookId == bookId) {
+            if (st.bookId == bookId && PlaybackController.isServiceAlive) {
                 AudiobookService.togglePlay(this)
             } else {
                 AudiobookService.playBook(this, bookId, activeParaIdx)
@@ -106,7 +133,7 @@ class ReaderActivity : AppCompatActivity() {
 
         btnPrevPara.setOnClickListener {
             val st = PlaybackController.state.value
-            if (st.bookId == bookId) {
+            if (st.bookId == bookId && PlaybackController.isServiceAlive) {
                 AudiobookService.prevParagraph(this)
             } else {
                 val target = (activeParaIdx - 1).coerceAtLeast(0)
@@ -117,7 +144,7 @@ class ReaderActivity : AppCompatActivity() {
         btnNextPara.setOnClickListener {
             val st = PlaybackController.state.value
             val maxIdx = ((bookRecord?.totalParagraphs ?: 1) - 1).coerceAtLeast(0)
-            if (st.bookId == bookId) {
+            if (st.bookId == bookId && PlaybackController.isServiceAlive) {
                 AudiobookService.nextParagraph(this)
             } else {
                 val target = (activeParaIdx + 1).coerceAtMost(maxIdx)
@@ -145,6 +172,15 @@ class ReaderActivity : AppCompatActivity() {
         loadBook()
         applyReaderAppearance()
         observePlaybackState()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val incomingId = intent.getLongExtra(EXTRA_BOOK_ID, -1L)
+        if (incomingId > 0L && incomingId != bookId) {
+            bookId = incomingId
+            loadBook()
+        }
     }
 
     private fun loadBook() {
@@ -177,7 +213,7 @@ class ReaderActivity : AppCompatActivity() {
             paraAdapter.fontSizeSp = PrefsStore.getFontSizeSp(this@ReaderActivity)
             paraAdapter.theme = PrefsStore.getReaderTheme(this@ReaderActivity)
             rvParagraphs.adapter = paraAdapter
-            layoutManager.scrollToPositionWithOffset(activeParaIdx, 80)
+            layoutManager.scrollToPositionWithOffset(activeParaIdx, dp(24))
         }
     }
 
@@ -195,7 +231,7 @@ class ReaderActivity : AppCompatActivity() {
             seekBookPosition.progress = clamped
             tvParaCounter.text = "${clamped + 1} / $total"
         }
-        rvParagraphs.smoothScrollToPosition(clamped)
+        layoutManager.scrollToPositionWithOffset(clamped, dp(32))
         if (autoPlay) {
             AudiobookService.playBook(this, bookId, clamped)
         } else {
@@ -214,7 +250,7 @@ class ReaderActivity : AppCompatActivity() {
                 if (st.sleepRemainingSec > 0) {
                     val m = st.sleepRemainingSec / 60
                     val s = st.sleepRemainingSec % 60
-                    tvSleepBadge.text = "ZZZ %d:%02d".format(Locale.US, m, s)
+                    tvSleepBadge.text = "%d:%02d".format(Locale.US, m, s)
                 } else {
                     tvSleepBadge.text = ""
                 }
@@ -257,7 +293,7 @@ class ReaderActivity : AppCompatActivity() {
         val first = layoutManager.findFirstCompletelyVisibleItemPosition()
         val last = layoutManager.findLastCompletelyVisibleItemPosition()
         if (idx < first || idx > last) {
-            layoutManager.scrollToPositionWithOffset(idx, 120)
+            layoutManager.scrollToPositionWithOffset(idx, dp(36))
         }
     }
 
@@ -271,32 +307,48 @@ class ReaderActivity : AppCompatActivity() {
             paraAdapter.readingMode = next
             paraAdapter.notifyDataSetChanged()
         }
-        Toast.makeText(this, next.displayName, Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, next.title, Toast.LENGTH_SHORT).show()
         AudiobookService.refreshSettings(this, retranslate = true)
+    }
+
+    private fun makeDockPillDrawable(fillColor: Int, strokeColor: Int, radiusDp: Float): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(fillColor)
+            setStroke(dp(1), strokeColor)
+            cornerRadius = radiusDp * resources.displayMetrics.density
+        }
     }
 
     private fun applyReaderAppearance() {
         val theme = PrefsStore.getReaderTheme(this)
         val bgColor: Int
         val barColor: Int
+        val surfColor: Int
+        val borderColor: Int
         val textColor: Int
         val mutedColor: Int
         when (theme) {
             ReaderTheme.PAPER -> {
                 bgColor = ContextCompat.getColor(this, R.color.theme_paper_bg)
                 barColor = ContextCompat.getColor(this, R.color.theme_paper_bar)
+                surfColor = ContextCompat.getColor(this, R.color.theme_paper_surface)
+                borderColor = ContextCompat.getColor(this, R.color.theme_paper_border)
                 textColor = ContextCompat.getColor(this, R.color.theme_paper_text)
                 mutedColor = ContextCompat.getColor(this, R.color.theme_paper_muted)
             }
             ReaderTheme.DARK -> {
                 bgColor = ContextCompat.getColor(this, R.color.theme_dark_bg)
                 barColor = ContextCompat.getColor(this, R.color.theme_dark_bar)
+                surfColor = ContextCompat.getColor(this, R.color.theme_dark_surface)
+                borderColor = ContextCompat.getColor(this, R.color.theme_dark_border)
                 textColor = ContextCompat.getColor(this, R.color.theme_dark_text)
                 mutedColor = ContextCompat.getColor(this, R.color.theme_dark_muted)
             }
             ReaderTheme.LIGHT -> {
                 bgColor = ContextCompat.getColor(this, R.color.theme_light_bg)
                 barColor = ContextCompat.getColor(this, R.color.theme_light_bar)
+                surfColor = ContextCompat.getColor(this, R.color.theme_light_surface)
+                borderColor = ContextCompat.getColor(this, R.color.theme_light_border)
                 textColor = ContextCompat.getColor(this, R.color.theme_light_text)
                 mutedColor = ContextCompat.getColor(this, R.color.theme_light_muted)
             }
@@ -305,11 +357,27 @@ class ReaderActivity : AppCompatActivity() {
         readerRoot.setBackgroundColor(bgColor)
         readerTopBar.setBackgroundColor(barColor)
         readerBottomDock.setBackgroundColor(barColor)
+        readerTopDivider.setBackgroundColor(borderColor)
+        readerDockDivider.setBackgroundColor(borderColor)
+
         tvReaderTitle.setTextColor(textColor)
         tvReaderStatus.setTextColor(mutedColor)
         tvParaCounter.setTextColor(mutedColor)
-        ImageViewCompat.setImageTintList(btnReaderBack, ColorStateList.valueOf(textColor))
-        ImageViewCompat.setImageTintList(btnReaderSettings, ColorStateList.valueOf(textColor))
+
+        val tint = ColorStateList.valueOf(textColor)
+        ImageViewCompat.setImageTintList(btnReaderBack, tint)
+        ImageViewCompat.setImageTintList(btnReaderVoices, tint)
+        ImageViewCompat.setImageTintList(btnReaderSettings, tint)
+        ImageViewCompat.setImageTintList(btnPrevPara, tint)
+        ImageViewCompat.setImageTintList(btnNextPara, tint)
+
+        btnPrevPara.background = makeDockPillDrawable(surfColor, borderColor, 99f)
+        btnNextPara.background = makeDockPillDrawable(surfColor, borderColor, 99f)
+
+        for (chip in listOf(btnQuickSpeed, btnQuickVoices, btnQuickMode, btnQuickDisplay)) {
+            chip.background = makeDockPillDrawable(surfColor, borderColor, 10f)
+            chip.setTextColor(textColor)
+        }
 
         if (::paraAdapter.isInitialized) {
             paraAdapter.theme = theme
@@ -319,17 +387,48 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun showControlsSheet() {
-        val sheet = BottomSheetDialog(this)
+        val sheet = BottomSheetDialog(this, R.style.Theme_VaniBook_BottomSheet)
         val v = LayoutInflater.from(this).inflate(R.layout.sheet_reader_controls, null)
         sheet.setContentView(v)
+        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        sheet.behavior.skipCollapsed = true
+
+        v.findViewById<TextView>(R.id.btnCloseControls).setOnClickListener { sheet.dismiss() }
 
         val tvSpeedVal = v.findViewById<TextView>(R.id.tvSpeedVal)
         val seekSpeed = v.findViewById<SeekBar>(R.id.seekSpeed)
         val tvPitchVal = v.findViewById<TextView>(R.id.tvPitchVal)
         val seekPitch = v.findViewById<SeekBar>(R.id.seekPitch)
-        val spMode = v.findViewById<Spinner>(R.id.spReadingMode)
+        val tvCurHindi = v.findViewById<TextView>(R.id.tvCurrentHindiVoice)
+        val tvCurEnglish = v.findViewById<TextView>(R.id.tvCurrentEnglishVoice)
+        val modeContainer = v.findViewById<LinearLayout>(R.id.modeOptionsContainer)
         val tvFontSizeVal = v.findViewById<TextView>(R.id.tvFontSizeVal)
         val seekFontSize = v.findViewById<SeekBar>(R.id.seekFontSize)
+
+        val speedChips: List<Pair<Float, TextView>> = listOf(
+            0.75f to v.findViewById(R.id.chipSpd075),
+            1.0f to v.findViewById(R.id.chipSpd10),
+            1.25f to v.findViewById(R.id.chipSpd125),
+            1.5f to v.findViewById(R.id.chipSpd15),
+            2.0f to v.findViewById(R.id.chipSpd20),
+            2.5f to v.findViewById(R.id.chipSpd25),
+            3.0f to v.findViewById(R.id.chipSpd30),
+            4.0f to v.findViewById(R.id.chipSpd40)
+        )
+
+        val whiteColor = Color.WHITE
+        val normalText = ContextCompat.getColor(this, R.color.vb_text)
+        val mutedText = ContextCompat.getColor(this, R.color.vb_muted)
+        val accentColor = ContextCompat.getColor(this, R.color.vb_accent)
+        val borderColor = ContextCompat.getColor(this, R.color.vb_border)
+
+        fun highlightSpeedChips(activeRate: Float) {
+            for ((rateVal, chip) in speedChips) {
+                val active = abs(activeRate - rateVal) < 0.03f
+                chip.setBackgroundResource(if (active) R.drawable.bg_chip_active else R.drawable.bg_chip_idle)
+                chip.setTextColor(if (active) whiteColor else normalText)
+            }
+        }
 
         fun applySpeed(rate: Float, updateSlider: Boolean) {
             val clamped = rate.coerceIn(0.5f, 4.0f)
@@ -337,6 +436,7 @@ class ReaderActivity : AppCompatActivity() {
             val label = formatRate(clamped)
             tvSpeedVal.text = label
             btnQuickSpeed.text = label
+            highlightSpeedChips(clamped)
             if (updateSlider) {
                 seekSpeed.progress = ((clamped - 0.5f) * 10f).toInt().coerceIn(0, 35)
             }
@@ -346,11 +446,18 @@ class ReaderActivity : AppCompatActivity() {
         val curRate = PrefsStore.getSpeechRate(this)
         tvSpeedVal.text = formatRate(curRate)
         seekSpeed.progress = ((curRate - 0.5f) * 10f).toInt().coerceIn(0, 35)
+        highlightSpeedChips(curRate)
+
+        for ((rateVal, chip) in speedChips) {
+            chip.setOnClickListener { applySpeed(rateVal, updateSlider = true) }
+        }
+
         seekSpeed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
                     val rate = 0.5f + (progress / 10f)
                     tvSpeedVal.text = formatRate(rate)
+                    highlightSpeedChips(rate)
                 }
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
@@ -359,16 +466,6 @@ class ReaderActivity : AppCompatActivity() {
                 applySpeed(rate, updateSlider = false)
             }
         })
-
-        // 8 instant speed presets (0.75x, 1x, 1.25x, 1.5x, 2x, 2.5x, 3x, 4x)
-        v.findViewById<Button>(R.id.btnSpd075).setOnClickListener { applySpeed(0.75f, true) }
-        v.findViewById<Button>(R.id.btnSpd10).setOnClickListener { applySpeed(1.0f, true) }
-        v.findViewById<Button>(R.id.btnSpd125).setOnClickListener { applySpeed(1.25f, true) }
-        v.findViewById<Button>(R.id.btnSpd15).setOnClickListener { applySpeed(1.5f, true) }
-        v.findViewById<Button>(R.id.btnSpd20).setOnClickListener { applySpeed(2.0f, true) }
-        v.findViewById<Button>(R.id.btnSpd25).setOnClickListener { applySpeed(2.5f, true) }
-        v.findViewById<Button>(R.id.btnSpd30).setOnClickListener { applySpeed(3.0f, true) }
-        v.findViewById<Button>(R.id.btnSpd40).setOnClickListener { applySpeed(4.0f, true) }
 
         // Pitch slider (0.7x - 1.5x)
         val curPitch = PrefsStore.getSpeechPitch(this)
@@ -386,43 +483,127 @@ class ReaderActivity : AppCompatActivity() {
             }
         })
 
-        // Reading & Offline Translation Mode Spinner
-        val modes = ReadingMode.values()
-        val modeAdapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            modes.map { it.displayName }
-        )
-        spMode.adapter = modeAdapter
-        spMode.setSelection(PrefsStore.getReadingMode(this).ordinal, false)
-        spMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val chosen = modes[position]
-                if (chosen != PrefsStore.getReadingMode(this@ReaderActivity)) {
-                    PrefsStore.setReadingMode(this@ReaderActivity, chosen)
-                    btnQuickMode.text = chosen.shortLabel
-                    if (::paraAdapter.isInitialized) {
-                        paraAdapter.readingMode = chosen
-                        paraAdapter.notifyDataSetChanged()
-                    }
-                    AudiobookService.refreshSettings(this@ReaderActivity, retranslate = true)
-                }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        // Current Android Voices summary + instant VoiceManagerSheet buttons
+        fun refreshVoiceLabels() {
+            val hiLabel = VoiceCatalog.friendlyVoiceName(PrefsStore.getHindiVoice(this), isHindi = true)
+            val enLabel = VoiceCatalog.friendlyVoiceName(PrefsStore.getEnglishVoice(this), isHindi = false)
+            tvCurHindi.text = "Hindi: $hiLabel"
+            tvCurEnglish.text = "English: $enLabel"
+        }
+        refreshVoiceLabels()
+
+        v.findViewById<TextView>(R.id.btnOpenHindiVoices).setOnClickListener {
+            VoiceManagerSheet.show(this, initialHindi = true) { refreshVoiceLabels() }
+        }
+        v.findViewById<TextView>(R.id.btnOpenEnglishVoices).setOnClickListener {
+            VoiceManagerSheet.show(this, initialHindi = false) { refreshVoiceLabels() }
         }
 
-        // Book Theme Buttons
-        v.findViewById<Button>(R.id.btnThemePaper).setOnClickListener {
+        // Clear Selectable Language & Offline Translation Mode Cards (Replaces ugly Spinner!)
+        fun renderModeRows() {
+            modeContainer.removeAllViews()
+            val selected = PrefsStore.getReadingMode(this)
+            val modes = ReadingMode.values()
+            for ((idx, m) in modes.withIndex()) {
+                val isSelected = (m == selected)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundResource(if (isSelected) R.drawable.bg_option_row_active else R.drawable.bg_option_row_idle)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    isClickable = true
+                    isFocusable = true
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        if (idx < modes.lastIndex) bottomMargin = dp(8)
+                    }
+                }
+                val col = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val titleTv = TextView(this).apply {
+                    text = m.title
+                    setTextColor(normalText)
+                    textSize = 13.5f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                }
+                val subTv = TextView(this).apply {
+                    text = m.subtitle
+                    setTextColor(mutedText)
+                    textSize = 11.5f
+                    setPadding(0, dp(2), 0, 0)
+                }
+                col.addView(titleTv)
+                col.addView(subTv)
+                row.addView(col)
+
+                if (isSelected) {
+                    val check = ImageView(this).apply {
+                        setImageResource(R.drawable.ic_check)
+                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                            marginStart = dp(10)
+                        }
+                    }
+                    row.addView(check)
+                }
+
+                row.setOnClickListener {
+                    if (m != PrefsStore.getReadingMode(this)) {
+                        PrefsStore.setReadingMode(this, m)
+                        btnQuickMode.text = m.shortLabel
+                        if (::paraAdapter.isInitialized) {
+                            paraAdapter.readingMode = m
+                            paraAdapter.notifyDataSetChanged()
+                        }
+                        AudiobookService.refreshSettings(this, retranslate = true)
+                        renderModeRows()
+                    }
+                }
+                modeContainer.addView(row)
+            }
+        }
+        renderModeRows()
+
+        // Theme Preview Cards with Clear Active Crimson Border
+        val chipPaper = v.findViewById<TextView>(R.id.chipThemePaper)
+        val chipDark = v.findViewById<TextView>(R.id.chipThemeDark)
+        val chipLight = v.findViewById<TextView>(R.id.chipThemeLight)
+
+        fun styleThemeChip(chip: TextView, fillHex: String, textHex: String, active: Boolean) {
+            val gd = GradientDrawable().apply {
+                setColor(Color.parseColor(fillHex))
+                cornerRadius = dp(10).toFloat()
+                setStroke(if (active) dp(2) else dp(1), if (active) accentColor else borderColor)
+            }
+            chip.background = gd
+            chip.setTextColor(Color.parseColor(textHex))
+        }
+
+        fun refreshThemeChips() {
+            val cur = PrefsStore.getReaderTheme(this)
+            styleThemeChip(chipPaper, "#F5ECD7", "#2B2118", cur == ReaderTheme.PAPER)
+            styleThemeChip(chipDark, "#111216", "#ECEEF2", cur == ReaderTheme.DARK)
+            styleThemeChip(chipLight, "#FFFFFF", "#18181B", cur == ReaderTheme.LIGHT)
+        }
+        refreshThemeChips()
+
+        chipPaper.setOnClickListener {
             PrefsStore.setReaderTheme(this, ReaderTheme.PAPER)
             applyReaderAppearance()
+            refreshThemeChips()
         }
-        v.findViewById<Button>(R.id.btnThemeDark).setOnClickListener {
+        chipDark.setOnClickListener {
             PrefsStore.setReaderTheme(this, ReaderTheme.DARK)
             applyReaderAppearance()
+            refreshThemeChips()
         }
-        v.findViewById<Button>(R.id.btnThemeLight).setOnClickListener {
+        chipLight.setOnClickListener {
             PrefsStore.setReaderTheme(this, ReaderTheme.LIGHT)
             applyReaderAppearance()
+            refreshThemeChips()
         }
 
         // Font Size Slider (14sp - 28sp)
@@ -445,64 +626,43 @@ class ReaderActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
 
-        // Sleep Timer
-        v.findViewById<Button>(R.id.btnSleepOff).setOnClickListener {
-            AudiobookService.setSleepTimer(this, 0)
-            Toast.makeText(this, "Sleep timer turned off", Toast.LENGTH_SHORT).show()
-        }
-        v.findViewById<Button>(R.id.btnSleep15).setOnClickListener {
-            AudiobookService.setSleepTimer(this, 15)
-            Toast.makeText(this, "Sleep timer: 15 minutes", Toast.LENGTH_SHORT).show()
-        }
-        v.findViewById<Button>(R.id.btnSleep30).setOnClickListener {
-            AudiobookService.setSleepTimer(this, 30)
-            Toast.makeText(this, "Sleep timer: 30 minutes", Toast.LENGTH_SHORT).show()
-        }
-        v.findViewById<Button>(R.id.btnSleep60).setOnClickListener {
-            AudiobookService.setSleepTimer(this, 60)
-            Toast.makeText(this, "Sleep timer: 60 minutes", Toast.LENGTH_SHORT).show()
+        // Sleep Timer Chips with Active Highlight
+        val sleepChips: List<Pair<Int, TextView>> = listOf(
+            0 to v.findViewById(R.id.chipSleepOff),
+            15 to v.findViewById(R.id.chipSleep15),
+            30 to v.findViewById(R.id.chipSleep30),
+            60 to v.findViewById(R.id.chipSleep60)
+        )
+
+        fun highlightSleepChips(activeMinutes: Int) {
+            for ((mins, chip) in sleepChips) {
+                val active = (mins == activeMinutes)
+                chip.setBackgroundResource(if (active) R.drawable.bg_chip_active else R.drawable.bg_chip_idle)
+                chip.setTextColor(if (active) whiteColor else normalText)
+            }
         }
 
-        // Voice pickers
-        v.findViewById<Button>(R.id.btnPickHindiVoice).setOnClickListener {
-            showVoicePickerDialog(isHindi = true)
+        val currentSleepMin = when {
+            PlaybackController.state.value.sleepRemainingSec <= 0 -> 0
+            PlaybackController.state.value.sleepRemainingSec <= 15 * 60 -> 15
+            PlaybackController.state.value.sleepRemainingSec <= 30 * 60 -> 30
+            else -> 60
         }
-        v.findViewById<Button>(R.id.btnPickEnglishVoice).setOnClickListener {
-            showVoicePickerDialog(isHindi = false)
-        }
-        v.findViewById<Button>(R.id.btnInstallTtsVoices).setOnClickListener {
-            try {
-                startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Open Android Settings → Text-to-Speech", Toast.LENGTH_LONG).show()
+        highlightSleepChips(currentSleepMin)
+
+        for ((mins, chip) in sleepChips) {
+            chip.setOnClickListener {
+                AudiobookService.setSleepTimer(this, mins)
+                highlightSleepChips(mins)
+                val msg = if (mins == 0) "Sleep timer turned off" else "Sleep timer: $mins minutes"
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             }
         }
 
         sheet.show()
     }
 
-    private fun showVoicePickerDialog(isHindi: Boolean) {
-        val list = if (isHindi) PlaybackController.hindiVoices.value else PlaybackController.englishVoices.value
-        if (list.isEmpty()) {
-            Toast.makeText(
-                this,
-                "Press Play once or tap 'Download More Free Offline Voices' to load voices",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-        val labels = (listOf("System Default (Auto)") + list.map { it.label }).toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(if (isHindi) "Choose Hindi Voice" else "Choose English Voice")
-            .setItems(labels) { _, which ->
-                val chosenName = if (which == 0) null else list[which - 1].name
-                if (isHindi) PrefsStore.setHindiVoice(this, chosenName)
-                else PrefsStore.setEnglishVoice(this, chosenName)
-                AudiobookService.refreshSettings(this, retranslate = false)
-                Toast.makeText(this, "Voice updated", Toast.LENGTH_SHORT).show()
-            }
-            .show()
-    }
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun formatRate(rate: Float): String {
         val rounded = (rate * 100).toInt()
@@ -514,8 +674,8 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     /**
-     * Memory-safe paged SQLite RecyclerView adapter.
-     * Supports 100,000+ paragraphs (zero input limit) using a tiny 400-item LRU cache.
+     * Memory-safe batched SQLite RecyclerView adapter.
+     * Supports unlimited paragraphs with 400-item LRU cache and 30-row batch prefetching.
      */
     private class PagedParagraphAdapter(
         private val db: BookDatabase,
@@ -534,6 +694,17 @@ class ReaderActivity : AppCompatActivity() {
             cache.remove(idx)
         }
 
+        private fun getOrPrefetch(position: Int): ParagraphRecord? {
+            cache.get(position)?.let { return it }
+            val start = (position - 5).coerceAtLeast(0)
+            val end = (position + 25).coerceAtMost((totalCount - 1).coerceAtLeast(0))
+            val batch = db.getParagraphRange(bookId, start, end)
+            for (rec in batch) {
+                cache.put(rec.idx, rec)
+            }
+            return cache.get(position)
+        }
+
         override fun getItemCount(): Int = totalCount
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -542,9 +713,7 @@ class ReaderActivity : AppCompatActivity() {
         }
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
-            val record = cache.get(position) ?: db.getParagraph(bookId, position)?.also {
-                cache.put(position, it)
-            }
+            val record = getOrPrefetch(position)
             val ctx = holder.itemView.context
 
             val textColor: Int
@@ -572,10 +741,10 @@ class ReaderActivity : AppCompatActivity() {
             holder.tvText.textSize = fontSizeSp.toFloat()
             holder.tvText.setTextColor(textColor)
 
-            // Show subtle page marker on first paragraph of each PDF page
+            // Accurate PDF page marker (works scrolling both down AND up)
             val pageNum = record?.pageNum ?: 0
-            val prevPage = if (position > 0) cache.get(position - 1)?.pageNum else -1
-            if (pageNum > 0 && (position == 0 || (prevPage != null && prevPage != pageNum))) {
+            val prevPage = if (position > 0) getOrPrefetch(position - 1)?.pageNum ?: 0 else 0
+            if (pageNum > 0 && (position == 0 || prevPage != pageNum)) {
                 holder.tvPageLabel.visibility = View.VISIBLE
                 holder.tvPageLabel.text = "Page $pageNum"
                 holder.tvPageLabel.setTextColor(mutedColor)
@@ -583,7 +752,6 @@ class ReaderActivity : AppCompatActivity() {
                 holder.tvPageLabel.visibility = View.GONE
             }
 
-            // Show cached offline translation underneath when Translate & Read mode is active
             val translatedText = when (readingMode) {
                 ReadingMode.TRANSLATE_TO_EN -> record?.translatedEn
                 ReadingMode.TRANSLATE_TO_HI -> record?.translatedHi
@@ -598,7 +766,6 @@ class ReaderActivity : AppCompatActivity() {
                 holder.tvTranslated.visibility = View.GONE
             }
 
-            // Active paragraph highlight
             if (position == activeIdx) {
                 val bg = GradientDrawable().apply {
                     setColor(highlightColor)

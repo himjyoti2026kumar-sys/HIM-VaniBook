@@ -10,6 +10,13 @@ object TextChunker {
     private val MULTI_SPACE_REGEX = Regex("\\s+")
     private val BLANK_LINE_REGEX = Regex("\\n{2,}")
 
+    fun sanitizeInput(text: String): String {
+        return text
+            .replace("\uFEFF", "")
+            .replace("\u200B", "")
+            .replace("\u00A0", " ")
+    }
+
     fun containsDevanagari(text: String): Boolean {
         for (ch in text) {
             if (ch in '\u0900'..'\u097F') return true
@@ -33,13 +40,8 @@ object TextChunker {
         }
     }
 
-    /**
-     * Splits any arbitrarily long paragraph into TTS-safe chunks (~340 chars max)
-     * respecting Hindi poorna viram (।), double danda (॥), and English punctuation.
-     * Guarantees Android TTS never hits its 4,000-char utterance ceiling.
-     */
     fun splitIntoSpeechChunks(paragraph: String, maxChars: Int = 340): List<String> {
-        val clean = paragraph.replace(MULTI_SPACE_REGEX, " ").trim()
+        val clean = sanitizeInput(paragraph).replace(MULTI_SPACE_REGEX, " ").trim()
         if (clean.isEmpty()) return emptyList()
         if (clean.length <= maxChars) return listOf(clean)
 
@@ -114,13 +116,9 @@ object TextChunker {
         return count
     }
 
-    /**
-     * Breaks raw text into comfortable book paragraphs (~750 chars soft cap)
-     * so huge unbroken blocks still highlight & scroll smoothly line-by-line.
-     */
     fun normalizeToParagraphs(rawText: String, softCapChars: Int = 750): List<String> {
         val out = ArrayList<String>()
-        val normalized = rawText.replace("\r\n", "\n").replace('\r', '\n')
+        val normalized = sanitizeInput(rawText).replace("\r\n", "\n").replace('\r', '\n')
         val blocks = normalized.split(BLANK_LINE_REGEX)
         for (block in blocks) {
             val singleLines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }

@@ -1,33 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="vb_icon_bg">#121214</color>
-    <color name="vb_bg">#121214</color>
+    <color name="vb_bg">#111216</color>
     <color name="vb_card">#1A1D24</color>
-    <color name="vb_surface">#232833</color>
-    <color name="vb_border">#2F3645</color>
+    <color name="vb_section">#20242E</color>
+    <color name="vb_surface">#262B37</color>
+    <color name="vb_border">#333A4B</color>
+    <color name="vb_divider">#282E3D</color>
     <color name="vb_text">#F4F5F7</color>
     <color name="vb_muted">#9BA4B5</color>
     <color name="vb_accent">#E61E25</color>
-    <color name="vb_accent_soft">#2AE61E25</color>
+    <color name="vb_accent_soft">#26E61E25</color>
     <color name="vb_green">#10B981</color>
+    <color name="vb_green_soft">#2410B981</color>
     <color name="vb_amber">#F59E0B</color>
 
     <!-- Book Reader Themes -->
     <color name="theme_paper_bg">#F5ECD7</color>
     <color name="theme_paper_bar">#EAE0C8</color>
+    <color name="theme_paper_surface">#DFD3B6</color>
+    <color name="theme_paper_border">#CBBBA0</color>
     <color name="theme_paper_text">#2B2118</color>
-    <color name="theme_paper_muted">#746352</color>
-    <color name="theme_paper_highlight">#EBD8B2</color>
+    <color name="theme_paper_muted">#6E5D4C</color>
+    <color name="theme_paper_highlight">#EAD5AC</color>
 
-    <color name="theme_dark_bg">#121214</color>
-    <color name="theme_dark_bar">#1A1D24</color>
+    <color name="theme_dark_bg">#111216</color>
+    <color name="theme_dark_bar">#191C23</color>
+    <color name="theme_dark_surface">#242934</color>
+    <color name="theme_dark_border">#323949</color>
     <color name="theme_dark_text">#ECEEF2</color>
     <color name="theme_dark_muted">#949EB0</color>
-    <color name="theme_dark_highlight">#2B2228</color>
+    <color name="theme_dark_highlight">#2A1F25</color>
 
     <color name="theme_light_bg">#FFFFFF</color>
     <color name="theme_light_bar">#F3F4F6</color>
+    <color name="theme_light_surface">#E5E7EB</color>
+    <color name="theme_light_border">#D1D5DB</color>
     <color name="theme_light_text">#18181B</color>
     <color name="theme_light_muted">#6B7280</color>
-    <color name="theme_light_highlight">#FDECEC</color>
+    <color name="theme_light_highlight">#FCE8E8</color>
 </resources>

@@ -11,8 +11,8 @@ android {
         applicationId = "com.himproduction.vanibook"
         minSdk = 24
         targetSdk = 34
-        versionCode = (project.findProperty("versionCode")?.toString()?.toIntOrNull()) ?: 100
-        versionName = (project.findProperty("versionName")?.toString()) ?: "1.0.0"
+        versionCode = (project.findProperty("versionCode")?.toString()?.toIntOrNull()) ?: 110
+        versionName = (project.findProperty("versionName")?.toString()) ?: "1.1.0"
         multiDexEnabled = true
     }
 

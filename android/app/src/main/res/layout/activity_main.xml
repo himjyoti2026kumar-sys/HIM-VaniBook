@@ -5,10 +5,13 @@
     android:background="@color/vb_bg">
 
     <LinearLayout
+        android:id="@+id/mainContentRoot"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
 
         <!-- Brand Header -->
         <LinearLayout
@@ -16,7 +19,7 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:layout_marginBottom="14dp">
+            android:layout_marginBottom="16dp">
 
             <ImageView
                 android:layout_width="42dp"
@@ -29,11 +32,14 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="12dp"
+                android:layout_marginEnd="10dp"
                 android:orientation="vertical">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="VaniBook"
                     android:textColor="@color/vb_text"
                     android:textSize="21sp"
@@ -42,22 +48,40 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text="@string/brand_sub"
                     android:textColor="@color/vb_muted"
                     android:textSize="10sp"
                     android:letterSpacing="0.06" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tvVoiceSettingsBtn"
+            <LinearLayout
+                android:id="@+id/btnTopVoices"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_pill"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="7dp"
-                android:text="TTS Voices"
-                android:textColor="@color/vb_text"
-                android:textSize="12sp" />
+                android:layout_height="40dp"
+                android:background="@drawable/bg_chip_idle"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_voice"
+                    android:contentDescription="Voices" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="Voices"
+                    android:textColor="@color/vb_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Primary Action Tiles: Paste Text & Import Document -->
@@ -72,28 +96,44 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/bg_card"
+                android:minHeight="84dp"
+                android:background="@drawable/bg_card_ripple"
                 android:clickable="true"
                 android:focusable="true"
+                android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:padding="14dp"
                 android:layout_marginEnd="6dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Paste Text"
-                    android:textColor="@color/vb_text"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:src="@drawable/ic_paste"
+                        android:contentDescription="Paste" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="Paste Text"
+                        android:textColor="@color/vb_text"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="6dp"
                     android:text="Hindi / English · Unlimited"
                     android:textColor="@color/vb_muted"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -101,36 +141,52 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/bg_card"
+                android:minHeight="84dp"
+                android:background="@drawable/bg_card_ripple"
                 android:clickable="true"
                 android:focusable="true"
+                android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:padding="14dp"
                 android:layout_marginStart="6dp">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Import File"
-                    android:textColor="@color/vb_accent"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:src="@drawable/ic_folder"
+                        android:contentDescription="Import" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="Import File"
+                        android:textColor="@color/vb_accent"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="6dp"
                     android:text="PDF · DOCX · DOC · TXT"
                     android:textColor="@color/vb_muted"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Library Header + Search -->
+        <!-- Library Search -->
         <EditText
             android:id="@+id/etSearchBooks"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:background="@drawable/bg_input"
             android:hint="Search your library…"
             android:imeOptions="actionDone"
@@ -139,13 +195,13 @@
             android:textColor="@color/vb_text"
             android:textColorHint="@color/vb_muted"
             android:textSize="14sp"
-            android:layout_marginBottom="10dp" />
+            android:layout_marginBottom="12dp" />
 
         <TextView
             android:id="@+id/tvLibraryCount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Your Books"
+            android:text="Your Library"
             android:textColor="@color/vb_muted"
             android:textSize="12sp"
             android:textStyle="bold"
@@ -184,26 +240,30 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
+                android:lineSpacingExtra="3dp"
                 android:text="Paste Hindi or English text of any length, or import any PDF, Word (.docx / .doc), or TXT book to listen offline at 0.5x–4.0x speed."
                 android:textColor="@color/vb_muted"
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Now Playing Mini Bar (Visible when background service is active) -->
+        <!-- Now Playing Mini Bar -->
         <LinearLayout
             android:id="@+id/miniPlayerBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_card"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_section_card"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="12dp"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:layout_marginEnd="10dp"
                 android:orientation="vertical">
 
                 <TextView
@@ -221,6 +281,7 @@
                     android:id="@+id/tvMiniSubtitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Tap to resume"

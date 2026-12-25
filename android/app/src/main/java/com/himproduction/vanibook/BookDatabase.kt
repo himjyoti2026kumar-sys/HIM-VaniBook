@@ -69,7 +69,7 @@ class BookDatabase private constructor(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Initial v1 schema
+        // v1 schema
     }
 
     fun createEmptyBook(title: String, sourceType: String): Long {
@@ -114,6 +114,16 @@ class BookDatabase private constructor(context: Context) :
         val cv = ContentValues().apply {
             put("total_paragraphs", totalParagraphs)
             put("word_count", wordCount)
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.update("books", cv, "id = ?", arrayOf(bookId.toString()))
+    }
+
+    fun renameBook(bookId: Long, newTitle: String) {
+        val clean = newTitle.trim()
+        if (clean.isEmpty()) return
+        val cv = ContentValues().apply {
+            put("title", clean)
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.update("books", cv, "id = ?", arrayOf(bookId.toString()))
@@ -214,6 +224,27 @@ class BookDatabase private constructor(context: Context) :
                 translatedHi = if (c.isNull(4)) null else c.getString(4)
             )
         }
+    }
+
+    fun getParagraphRange(bookId: Long, startIdx: Int, endIdxInclusive: Int): List<ParagraphRecord> {
+        val out = ArrayList<ParagraphRecord>()
+        readableDatabase.rawQuery(
+            "SELECT idx, text_content, page_num, translated_en, translated_hi FROM paragraphs WHERE book_id = ? AND idx BETWEEN ? AND ? ORDER BY idx ASC",
+            arrayOf(bookId.toString(), startIdx.toString(), endIdxInclusive.toString())
+        ).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    ParagraphRecord(
+                        idx = c.getInt(0),
+                        text = c.getString(1),
+                        pageNum = c.getInt(2),
+                        translatedEn = if (c.isNull(3)) null else c.getString(3),
+                        translatedHi = if (c.isNull(4)) null else c.getString(4)
+                    )
+                )
+            }
+        }
+        return out
     }
 
     companion object {

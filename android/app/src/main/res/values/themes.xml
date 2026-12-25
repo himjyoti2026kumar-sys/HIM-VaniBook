@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VaniBook" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/vb_accent</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/vb_accent</item>
+        <item name="android:windowBackground">@color/vb_bg</item>
+        <item name="android:statusBarColor">@color/vb_bg</item>
+        <item name="android:navigationBarColor">@color/vb_bg</item>
+    </style>
+</resources>

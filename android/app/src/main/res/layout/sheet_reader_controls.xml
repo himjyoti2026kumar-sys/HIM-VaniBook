@@ -1,0 +1,430 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/vb_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Audio &amp; Book Controls"
+            android:textColor="@color/vb_text"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="14dp" />
+
+        <!-- Speed Header + Slider -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Reading Speed (0.5x – 4.0x)"
+                android:textColor="@color/vb_muted"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvSpeedVal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1.0x"
+                android:textColor="@color/vb_accent"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seekSpeed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:max="35"
+            android:progress="5"
+            android:progressTint="@color/vb_accent"
+            android:thumbTint="@color/vb_accent" />
+
+        <!-- Quick Speed Preset Chips Row 1 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSpd075"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="0.75x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSpd10"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="2dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="1.0x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSpd125"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="2dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="1.25x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSpd15"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="1.5x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Quick Speed Preset Chips Row 2 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSpd20"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="2.0x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSpd25"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="2dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="2.5x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSpd30"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="2dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="3.0x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSpd40"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="4.0x"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Pitch Slider -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Voice Pitch"
+                android:textColor="@color/vb_muted"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvPitchVal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1.0x"
+                android:textColor="@color/vb_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seekPitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="8"
+            android:progress="3"
+            android:progressTint="@color/vb_accent"
+            android:thumbTint="@color/vb_accent" />
+
+        <!-- Language & Offline Translation Mode -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Language &amp; Offline Translate Mode"
+            android:textColor="@color/vb_muted"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/spReadingMode"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_input"
+            android:paddingHorizontal="10dp" />
+
+        <!-- Book Reading Theme -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Book Page Theme"
+            android:textColor="@color/vb_muted"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnThemePaper"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:backgroundTint="#F5ECD7"
+                android:text="Paper"
+                android:textAllCaps="false"
+                android:textColor="#2B2118"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnThemeDark"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="3dp"
+                android:backgroundTint="#121214"
+                android:text="Night"
+                android:textAllCaps="false"
+                android:textColor="#ECEEF2"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnThemeLight"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:backgroundTint="#FFFFFF"
+                android:text="Day"
+                android:textAllCaps="false"
+                android:textColor="#18181B"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Font Size -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Book Font Size"
+                android:textColor="@color/vb_muted"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvFontSizeVal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="18sp"
+                android:textColor="@color/vb_text"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seekFontSize"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="14"
+            android:progress="4"
+            android:progressTint="@color/vb_accent"
+            android:thumbTint="@color/vb_accent" />
+
+        <!-- Sleep Timer -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Sleep Timer"
+            android:textColor="@color/vb_muted"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSleepOff"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="Off"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSleep15"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="2dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="15m"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSleep30"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="2dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="30m"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnSleep60"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:backgroundTint="@color/vb_surface"
+                android:padding="0dp"
+                android:text="60m"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Voice Selection & System Voice Downloader -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnPickHindiVoice"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:backgroundTint="@color/vb_surface"
+                android:text="Hindi Voice"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnPickEnglishVoice"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:backgroundTint="@color/vb_surface"
+                android:text="English Voice"
+                android:textAllCaps="false"
+                android:textColor="@color/vb_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnInstallTtsVoices"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/vb_accent"
+            android:text="Download More Free Offline Voices (Android TTS)"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+</ScrollView>

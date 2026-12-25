@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/vb_card"
+    android:orientation="vertical"
+    android:padding="18dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Create Book from Text"
+        android:textColor="@color/vb_text"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="12dp"
+        android:text="No character limit · Supports Hindi (देवनागरी), English &amp; Hinglish"
+        android:textColor="@color/vb_muted"
+        android:textSize="12sp" />
+
+    <EditText
+        android:id="@+id/etPasteTitle"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:background="@drawable/bg_input"
+        android:hint="Book Title (optional)"
+        android:inputType="textCapSentences"
+        android:paddingHorizontal="12dp"
+        android:textColor="@color/vb_text"
+        android:textColorHint="@color/vb_muted"
+        android:textSize="14sp"
+        android:layout_marginBottom="10dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:layout_marginBottom="8dp">
+
+        <Button
+            android:id="@+id/btnPasteClipboard"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:backgroundTint="@color/vb_surface"
+            android:text="Paste Clipboard"
+            android:textAllCaps="false"
+            android:textColor="@color/vb_text"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvPasteStats"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:text="0 words"
+            android:textColor="@color/vb_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <EditText
+        android:id="@+id/etPasteBody"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:background="@drawable/bg_input"
+        android:gravity="top|start"
+        android:hint="यहाँ हिंदी या English टेक्स्ट पेस्ट करें… (कोई शब्द सीमा नहीं)"
+        android:inputType="textMultiLine|textCapSentences"
+        android:padding="12dp"
+        android:scrollbars="vertical"
+        android:textColor="@color/vb_text"
+        android:textColorHint="@color/vb_muted"
+        android:textSize="14sp" />
+
+</LinearLayout>
